@@ -58,7 +58,10 @@ export const getSizesByEncounterName = (
 		}
 
 		const types = getEncounterSetTypes(cards.map(toEncounterCard));
-		const size = types.reduce((total, { size: typeSize }) => total + typeSize, 0);
+		const size = types.reduce(
+			(total, { size: typeSize }) => total + typeSize,
+			0,
+		);
 		const min_card_number = getMinCardNumberFromTypes(types);
 
 		if (size > 0) {
@@ -113,6 +116,30 @@ export type ProjectMatchOptions = {
 };
 
 /**
+ * ArkhamCards sometimes exports investigator/player-card slices tagged with
+ * `campaign` (e.g. Heart of Darkness: 16 cards). Those must not supply
+ * campaign encounter-set sizes — real campaign projects have far more
+ * encounter-coded cards (typically hundreds).
+ */
+const MIN_CAMPAIGN_ENCOUNTER_CARDS = 30;
+
+const countEncounterCards = (project: IArkhamBuildFan.Project): number =>
+	project.data.cards.filter((card) => Boolean(card.encounter_code)).length;
+
+export const isIncompleteCampaignExport = (
+	project: IArkhamBuildFan.Project,
+): boolean => {
+	const types = project.meta.types ?? [];
+	if (!types.includes("campaign")) {
+		return false;
+	}
+	if (!types.includes("investigators") && !types.includes("player_cards")) {
+		return false;
+	}
+	return countEncounterCards(project) < MIN_CAMPAIGN_ENCOUNTER_CARDS;
+};
+
+/**
  * Score a fan project against a pack/story name.
  * Prefer exact meta.name keys; require encounter overlap for fuzzy matches.
  */
@@ -154,9 +181,7 @@ export const scoreFanProject = (
 	const isCampaignExpansion =
 		types.includes("campaign") || metaName.includes("campaignexpansion");
 	const isCampaignTarget = Boolean(target.type?.includes("campaign"));
-	const isInvestigatorTarget = Boolean(
-		target.type?.includes("investigator"),
-	);
+	const isInvestigatorTarget = Boolean(target.type?.includes("investigator"));
 
 	if (isInvestigatorTarget) {
 		if (!isInvestigatorExpansion) {
@@ -164,6 +189,10 @@ export const scoreFanProject = (
 		}
 		score += 30;
 	} else if (isCampaignTarget || !target.type) {
+		// Incomplete investigator/player exports mis-tagged as campaign.
+		if (isIncompleteCampaignExport(project)) {
+			return 0;
+		}
 		if (isCampaignExpansion) {
 			score += 25;
 		}
