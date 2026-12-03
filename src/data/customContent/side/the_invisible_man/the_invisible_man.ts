@@ -44,7 +44,7 @@ export default createCustomContent({
 	icons: [
 		{
 			icon: "the_invisible_man",
-			width: 1024,
+			width: 806,
 			height: 1024,
 		},
 	],
